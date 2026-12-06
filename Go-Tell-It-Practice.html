@@ -99,6 +99,11 @@ details summary{cursor:pointer;color:var(--accent);font-weight:600}
 details p, details li{color:var(--mute)}
 .warn{color:var(--bad);font-size:13.5px}
 small.m{color:var(--mute)}
+#srcRow .m{color:var(--mute);font-size:13px}
+#recInfo{font-size:13.5px;color:var(--mute);max-width:640px}
+#recInfo b{color:var(--ok)}
+#recInfo.bad{color:var(--bad)}
+#speedNote{color:var(--mute);font-size:13px;margin-left:8px}
 </style>
 </head>
 <body>
@@ -131,17 +136,25 @@ small.m{color:var(--mute)}
       <label title="Turn on when wearing headphones: gives the cleanest pitch reading"><input type="checkbox" id="phones"> I'm wearing headphones</label>
     </div>
     <div class="row" style="margin-top:10px">
-      <label>Tempo <input type="range" id="bpm" min="30" max="200" value="84"></label><span class="tempo"><button id="bpmDn" title="1 slower" aria-label="Tempo down 1">−</button><input type="number" id="bpmN" min="30" max="200" step="1" value="84" aria-label="Tempo in beats per minute"><button id="bpmUp" title="1 faster" aria-label="Tempo up 1">+</button><span class="u">bpm</span></span>
+      <label>Tempo <input type="range" id="bpm" min="30" max="200" value="110"></label><span class="tempo"><button id="bpmDn" title="1 slower" aria-label="Tempo down 1">−</button><input type="number" id="bpmN" min="30" max="200" step="1" value="110" aria-label="Tempo in beats per minute"><button id="bpmUp" title="1 faster" aria-label="Tempo up 1">+</button><span class="u">bpm</span><span id="speedNote"></span></span>
       <label>Bars <input type="number" id="from" min="1" max="80" value="1"> to <input type="number" id="to" min="1" max="80" value="80"></label>
       <label><input type="checkbox" id="loop"> Repeat</label>
       <label>Section <select id="section"></select></label>
       <label><input type="checkbox" id="countin" checked> Count-in</label>
       <label>My line <input type="range" id="vBass" min="0" max="100" value="85"></label>
-      <label>Choir <input type="range" id="vChoir" min="0" max="100" value="0"></label>
+      <label><span id="vChoirLab">Choir</span> <input type="range" id="vChoir" min="0" max="100" value="0"></label>
       <label>Click <input type="range" id="vClick" min="0" max="100" value="55"></label>
       <label title="In a test, hear your first note once before the count-in"><input type="checkbox" id="tStart"> Test: give my starting note</label>
       <label title="In a test, keep the metronome click going (its loudness follows the Click slider)"><input type="checkbox" id="tClick"> Test: keep the click</label>
       <label title="Laptop speakers struggle with low notes; this plays your line an octave higher. Marking still expects the written pitch (or tick 'any octave')."><input type="checkbox" id="octUp"> Play my line an octave up</label>
+    </div>
+    <div class="row" id="srcRow" style="margin-top:10px">
+      <span class="m">Play along with</span>
+      <span class="seg" id="srcSeg"><button data-s="synth" title="Computer voices that follow the tempo exactly">Synth voices</button><button data-s="rec" title="Your own copy of the Pentatonix recording, lined up with the score">Pentatonix recording</button></span>
+      <button id="recPick" hidden>Choose song file…</button>
+      <input type="file" id="recFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.webm,.flac" hidden>
+      <label id="recSync" hidden title="If the recording and the score sound out of step, shift the recording. Positive numbers make the recording come later.">Sync <input type="number" id="recNudge" min="-2000" max="2000" step="10" value="0"> ms</label>
+      <span id="recInfo" hidden></span>
     </div>
     <div id="micErr" class="warn"></div>
   </section>
@@ -235,8 +248,10 @@ function setVoice(v){
 const NBARS=DATA.voices.Bass.bars.length;
 
 /* ---------- settings ---------- */
-const S={bpm:84,from:1,to:NBARS,loop:false,countin:true,vBass:85,vChoir:0,vClick:55,octUp:false,mic:false,phones:false,names:true,lyr:true,anyOct:false,lat:120,tStart:true,tClick:true,voice:'Bass'};
-try{ Object.assign(S, JSON.parse(localStorage.getItem('gotell-bass')||'{}')); }catch(e){}
+const S={bpm:110,from:1,to:NBARS,loop:false,countin:true,vBass:85,vChoir:0,vClick:55,octUp:false,mic:false,phones:false,names:true,lyr:true,anyOct:false,lat:120,tStart:true,tClick:true,voice:'Bass',src:'synth',vRec:80,recNudge:0,v:2};
+try{ const saved=JSON.parse(localStorage.getItem('gotell-bass')||'{}');
+  if(!saved.v && saved.bpm==84) delete saved.bpm;   // 84 was the old default; the Pentatonix recording is at 110
+  Object.assign(S, saved); S.v=2; }catch(e){}
 const save=()=>{ try{ localStorage.setItem('gotell-bass',JSON.stringify(S)); }catch(e){} };
 setVoice(S.voice); S.voice=VOICE;
 function bindRange(id,key,lab){ const el=$(id); el.value=S[key]; if(lab)$(lab).textContent=S[key];
@@ -244,7 +259,9 @@ function bindRange(id,key,lab){ const el=$(id); el.value=S[key]; if(lab)$(lab).t
 function bindCheck(id,key){ const el=$(id); el.checked=S[key]; el.addEventListener('change',()=>{ S[key]=el.checked; save(); onSetting(key); }); }
 function bindNum(id,key){ const el=$(id); el.value=S[key]; el.addEventListener('change',()=>{ let v=Math.max(1,Math.min(NBARS,Math.round(+el.value||1))); S[key]=v;
   if(S.from>S.to){ if(key=='from') S.to=S.from; else S.from=S.to; } $('from').value=S.from; $('to').value=S.to; save(); onSetting(key); }); }
-bindRange('vBass','vBass'); bindRange('vChoir','vChoir'); bindRange('vClick','vClick'); bindRange('lat','lat','latV');
+bindRange('vBass','vBass'); bindRange('vClick','vClick'); bindRange('lat','lat','latV');
+const choirKey=()=>S.src=='rec'?'vRec':'vChoir';   // the second volume slider is the synth choir, or the recording
+$('vChoir').value=S[choirKey()]; $('vChoir').addEventListener('input',()=>{ S[choirKey()]=+$('vChoir').value; save(); onSetting('vChoir'); });
 function setBpm(v,fromField){ v=Math.round(+v); if(!isFinite(v)) v=S.bpm; v=Math.max(30,Math.min(200,v)); S.bpm=v; $('bpm').value=v; if(!fromField||+$('bpmN').value!=v) $('bpmN').value=v; save(); onSetting('bpm'); }
 $('bpm').addEventListener('input',()=>setBpm($('bpm').value));
 $('bpmN').addEventListener('change',()=>setBpm($('bpmN').value));
@@ -253,7 +270,7 @@ function holdBtn(id,d){ const b=$(id); let t=null,r=null; const stopH=()=>{ clea
   b.addEventListener('pointerdown',()=>{ setBpm(S.bpm+d); t=setTimeout(()=>{ r=setInterval(()=>setBpm(S.bpm+d),70); },400); });
   ['pointerup','pointerleave','pointercancel','blur'].forEach(ev=>b.addEventListener(ev,stopH));
   b.addEventListener('keydown',e=>{ if(e.key=='Enter'||e.key==' '){ e.preventDefault(); setBpm(S.bpm+d); } }); }
-holdBtn('bpmDn',-1); holdBtn('bpmUp',1); S.bpm=Math.max(30,Math.min(200,Math.round(+S.bpm)||84)); $('bpm').value=S.bpm; $('bpmN').value=S.bpm;
+holdBtn('bpmDn',-1); holdBtn('bpmUp',1); S.bpm=Math.max(30,Math.min(200,Math.round(+S.bpm)||110)); $('bpm').value=S.bpm; $('bpmN').value=S.bpm;
 bindCheck('loop','loop'); bindCheck('countin','countin'); bindCheck('octUp','octUp'); bindCheck('mic','mic'); bindCheck('phones','phones');
 bindCheck('showNames','names'); bindCheck('showLyr','lyr'); bindCheck('anyOct','anyOct'); bindNum('from','from'); bindNum('to','to');
 bindCheck('tStart','tStart'); bindCheck('tClick','tClick');
@@ -265,20 +282,20 @@ function testLabel(){ return 'Test me · '+(S.from==1&&S.to==NBARS?'whole song':
 function syncSection(){ if(!playing) $('test').textContent=testLabel(); const sel=$('section'); let v='custom'; if(S.from==1&&S.to==NBARS) v='all'; SECTIONS.forEach((x,i)=>{ if(x[1]==S.from&&x[2]==S.to) v=String(i); }); sel.value=v; }
 function rangeName(){ if(S.from==1&&S.to==NBARS) return 'whole song'; const x=SECTIONS.find(x=>x[1]==S.from&&x[2]==S.to); return (x?x[0]+', ':'')+'bars '+S.from+'–'+S.to; }
 document.querySelectorAll('#presets button').forEach(b=>b.onclick=()=>{
-  const p=b.dataset.p; const set=(k,v,id)=>{S[k]=v;$(id).value=v;};
-  if(p=='learn'){ set('vBass',85,'vBass'); set('vChoir',0,'vChoir'); }
-  if(p=='choir'){ set('vBass',80,'vBass'); set('vChoir',55,'vChoir'); }
-  if(p=='own'){ set('vBass',0,'vBass'); set('vChoir',70,'vChoir'); }
+  const p=b.dataset.p, rec=S.src=='rec', ck=choirKey(), set=(mine,other)=>{ S.vBass=mine; S[ck]=other; $('vBass').value=mine; $('vChoir').value=other; };
+  if(p=='learn') set(85,0);
+  if(p=='choir') set(rec?70:80, rec?85:55);
+  if(p=='own') set(0, rec?85:70);
   save(); markPreset(); applyGains();
 });
-function markPreset(){ const p = S.vChoir==0&&S.vBass>0?'learn':(S.vBass==0&&S.vChoir>0?'own':(S.vBass>0&&S.vChoir>0?'choir':''));
+function markPreset(){ const c=S[choirKey()]; const p = c==0&&S.vBass>0?'learn':(S.vBass==0&&c>0?'own':(S.vBass>0&&c>0?'choir':''));
   document.querySelectorAll('#presets button').forEach(b=>b.classList.toggle('on',b.dataset.p==p)); }
 function onSetting(k){
   if(k=='names'||k=='lyr') layout();
   if(k=='from'||k=='to') { syncSection(); drawSel(); if(!playing&&!stepping){ lanePos=(S.from-1)*4; setCurrent(-1);} }
   if(k=='vBass'||k=='vChoir'||k=='vClick'){ markPreset(); applyGains(); }
-  if(k=='bpm'&&playing) reanchor();
-  if(k=='mic'){ if(S.mic) ensureMic(); }
+  if(k=='bpm'){ speedNote(); if(playing) reanchor(); }
+  if(k=='mic'){ if(S.mic) ensureMic(); else if(!playing&&!stepping) stopMic(); }
   if(k=='phones'&&micStream){ stopMic(); if(S.mic) ensureMic(); }
 }
 
@@ -437,11 +454,13 @@ function showTarget(n){ setTarget(n.n.map(pretty).join(' / ')); $('tLyr').innerH
   drawKb(); }
 
 /* ---------- audio ---------- */
-let ctx=null, gBass, gChoir, gClick, gTest, master;
+let ctx=null, gBass, gChoir, gClick, gTest, gRec, master, out;
 function ac(){ if(ctx) return ctx; ctx=new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});
-  master=ctx.createDynamicsCompressor(); master.connect(ctx.destination);
-  gBass=ctx.createGain(); gChoir=ctx.createGain(); gClick=ctx.createGain(); gTest=ctx.createGain(); gTest.gain.value=.75; [gBass,gChoir,gClick,gTest].forEach(g=>g.connect(master)); applyGains(); return ctx; }
-function applyGains(){ if(!ctx) return; const t=ctx.currentTime; gBass.gain.setTargetAtTime(Math.pow(S.vBass/100,1.6)*0.9,t,.02); gChoir.gain.setTargetAtTime(Math.pow(S.vChoir/100,1.6)*0.5,t,.02); gClick.gain.setTargetAtTime(Math.pow(S.vClick/100,1.6)*0.6,t,.02); }
+  out=ctx.createDynamicsCompressor(); out.threshold.value=-3; out.knee.value=0; out.ratio.value=20; out.attack.value=.002; out.release.value=.15; out.connect(ctx.destination);   // safety limiter: recording + guide tones
+  master=ctx.createDynamicsCompressor(); master.connect(out);
+  gBass=ctx.createGain(); gChoir=ctx.createGain(); gClick=ctx.createGain(); gTest=ctx.createGain(); gTest.gain.value=.75; [gBass,gChoir,gClick,gTest].forEach(g=>g.connect(master));
+  gRec=ctx.createGain(); gRec.connect(out); applyGains(); return ctx; }
+function applyGains(){ if(!ctx) return; const t=ctx.currentTime; gBass.gain.setTargetAtTime(Math.pow(S.vBass/100,1.6)*0.9,t,.02); gChoir.gain.setTargetAtTime(Math.pow(S.vChoir/100,1.6)*0.5,t,.02); gClick.gain.setTargetAtTime(Math.pow(S.vClick/100,1.6)*0.6,t,.02); gRec.gain.setTargetAtTime(Math.pow(S.vRec/100,1.6)*0.9,t,.02); }
 function tone(midi,t0,dur,dest,kind){
   const f=midiHz(midi), o=ctx.createOscillator(), g=ctx.createGain(), lp=ctx.createBiquadFilter();
   lp.type='lowpass';
@@ -459,65 +478,183 @@ function click(t0,accent){ const o=ctx.createOscillator(), g=ctx.createGain(); o
 function preview(e){ ac(); ctx.resume(); const t=ctx.currentTime+.03; e.m.forEach(m=>tone(m+(S.octUp?12:0),t,.9,gBass,'bass'));
   const n=NOTES[e.note]; if(!playing&&!stepping){ setCurrent(n.i); lanePos=n.t-1; $('hint').textContent=pretty(n.n.join(' / '))+' — '+(n.dur>=4?n.dur+' beats':n.dur+' beat'+(n.dur==1?'':'s'))+', bar '+(n.bar+1)+'.'; } }
 
+/* ---------- the Pentatonix recording (each singer's own copy) ---------- */
+// Timings come from Pentatonix, "Go Tell It On The Mountain" (youtube.com/watch?v=mcU492oAHUE). They sing the opening chorale
+// freely (with a long hold at the bar 13 fermata and at bar 16), then from bar 18 to the end exactly to a 110 bpm click.
+const REC={bpm:110,
+  map:[[0,0],[3.5,1.74],[4,2.16],[8,4.35],[12,6.65],[14,7.85],[16,9.10],[18,10.29],[20,11.50],[24,13.92],[26,15.09],[28,16.55],[32,18.70],[36,21.15],[38,22.45],[40,23.48],[44,25.70],[46,27.07],[48,28.28],[50,29.45],[52,32.85],[54,34.32],[56,35.53],[60,37.84],[64,42.63],[68,45.098],[320,182.552]],   // [score beat, seconds into that recording]
+  fp:'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEBAAECAk2ZZjU6OB4UEw4LAAAHBgMAAAAAAAAAAAAAFf84GBkRCQAADQEADwcAAAADBQoCAAABAQAAAAAAAAQGAAAARS8NDQcAAwYKCwABAAAAAAAAAj0eAAAAAAAACQYABAAAAAAAAAAKAwAAAAUAAAABAwQCBQAADQ4CAAAHAAABAAAAAAkPBgAAAAAAAAgBAAUGAwwKHCgNAAAHBQAAAAAAAAAAEREOBAMOAQENDAQAAAAAAAMAAAAAAAAAAAQABBABBQAABwEJCwAECwYAAAMAAQEAAQQAAAAAAAUAAAAFDgAAAAYAAAAABAISDAUIAAAAABIrBAYQAAAACwAACgkAAAITEQMAAQ4AAAweCwAAAAADAAAAAHpGGQMAAAABAAAAAAYHBgIAAAAAAAANLh4JIh8AAgIAABMMBQAAAAcRAAAAAwYBAAAAAAoYBwIMAAACAAAHBwAABgAAAgAAAAEOIA0BAwAAAgIAAAAAABQZAgAAAAAHAAALAgAAAAMGAAAOBgAQAAAGCAAAAAsHAAAAABsKAAALDikPAAAACQAAAAAAAAwMAAUPFwAAAQoAABsQAAAABAUJBwAAAAAACw4LBQQAAAAABg8ADQMAAAAFGAUAAAAAHQcADgkHBgAAAAAAAAIAAAALIggAAA4HAgAAAAAABQQEAAQAAAAAAAkHCwcACQgAAAcJDgAAAAUAAQMGBgAAAAIKAAAHAAURAwMAAAAABykQAQAAAwAAAg4JAwMAAAEAAAYOAgAAAAAAAAAAAAAAAAUFCwgAAAAXFgYAAAAECwIEAgADAAADAAIAAAQAAAAAAgAAAAAhFwUHBAEBAQEAAAAGBwQAAAADAQgEAAAAAAIDAgACAAAAAAAAAAUAABISCQAAAAAAAgAAAAAEHgoACwAABQAEEwQDAAACBAAACQAAAgAAChAADwAAAhIFAAsEAAcLAAAAFg0AAAAAFg8AAAAGIAwAAAAABQAXCwAAAAAAAAAAEREQAAIKAgMAAAAABAYAAAAAAAADAAAEAAACAHKCKgAAAAAAEh0LBgojEREPAAASEQABAA8KAAAAAAAACwgCAAIAAwoAAAQAAAIABQkAAAAADxAWFwgEBQEBAAAAAAAABgYAAAAAAAAAAAQAAAECBQAAAAAABAEABwYAAwcAAg4CAAAAAAMAAAAAAAAAABANAAAEAQIEAAwKAAEFAAAAAAQAAAYGAAAGAgAAAAAADwoHCAADAQAAAAMAAAAAAAEAAAEAAAAAAAAABgcAAAQAAg0AAAAHAQAABBQLBQ4VEQAAAAACDw0AAAcRBgAAAAABAgcAAAAAAAUHABMNAQMAAAMAEgQAAAEFAAAACBQMCwIAAAAACAADABkWAAAWFwIAAAAABwANBgAABAgTDwAAAAAABQAAAAAAACc1EwAAAAAEAQABBQMAAAALAAAEAgkFAAAOEhEAAAsAAAAHAwAIMhcAAAIAAAAAAAAJBQAADA0ABQUDBQUCAAAAAAEJBgAAAAAAAAAAAAAAAwkKAQAAAAQIAAUHAQALBgIAAAoAABQLAAAAAAAPGQAACgAADAcAABQRACwXAAAfAAAAABAJAwAJAAAGAAwpBwAAAAAAAAMRDwAGBAAHAAAOBAYADAIABwEAAQcIAAAVNhcAAAAHCwMAAQgEAAAFAAAAEAQDAgANAAANAAACAAAAEhEAAgAAAAAKCQABAAQFAAsIAAwAAAAAAwcAAwAAAgAMCwAAAAECAAEAAAQABwAAAAAEAAUDAAAAAAYCAAIQBQ4WAAAAAAAAAAARMSgAAAsJAAAEBAUAAAAAHAsWEwAAAAAABQgJDRQMAgAABAQAAAAAAAABAQAACgoEAAABAAAJAAAAAAAAAAcFAwAABwAAAAEGAAAXGgMACQAAAAQAAAABBgAAABsDAAAAAAAAAwAACBoLABoFAAAIHAAABAAAAAADEAMAAAsMBQAAAAMCAAsIAAABABkEAAABAgABBQ8AAAAIBwARABASAAAAJQQAEgAAAAAaDCMOAAgAAAAAABQQEQsAABcIAAAAAgkAAAEQBwAABAACBwMABAAABwkJCAAAAAAAAAAAAAAAAAADCAAAAAAAAAAAAAAAAAMOAAoQAAAOAAYwUE8oDRAfGxIJBAQEAAAAAAkKBAIBBwQAAAAABAYGAAAQDgUCCQsJAAACAwEDAQAABwQAAAAAAAAAAAADAAAAAAAFAQEEAAgNAAYBAAkAAQcAAAQADQAFGQUAABAEBQgAAA4JAAAEBAAAAAESCwAAAwMDAAAAAQARIQIACgsCAAAAAAAFBwAAAAAEAQAHAgAAAAoCAAAAAAQAAAQCAAAEKBQAAAEGAwAAABkAABEAAAAAAAkGAAAAAAUAAAAKDQAAAAUEBgIAAAgHAB0AAQkAAAAAAwAAAAAhDAAAAAAAAAAACgQAAAAAAAAXFAAAGwAAAAALEgsJCg0UBAAKAQAAAAAAAAARqT0eKjRXdxoABgUAAAAAAAsfAAsPAB8KAAMEAAULAAAAAwAABQUGAAMDAAAADSEFAQgAAAAAAAEHCgMABwAAASYSAAECAgAAAAAABAQAAAAHAAAABAEABAwIAAAAAQgAAAAAHSkOAAAAAAQFAAAKAwAFAAAAAAEFDgAFEgwOAAAAAAAAAAAEBAMAAAAAAAADAwMAAAAICQEAAAAAAAAABQwGAAAAAAAJCgEAAAYCAAMHAAAEAAAAAAAJBwAAAAARAAAAAAAJAgAAAAAUDgUAAAAABwQGCAAAAAUIAAACCgsJBAAAAQQNCAQPBAAACAkTDgUJCg0YBAAAUjEZAAINBAAAAAAACAAAAAASFggAAAcQCAAAAAcBBQwAAAAAAAAEDBQBAAMCBAcAAAMIBwQJCAAAAAAEAhAQBgAABwAABwMNCwUAAAMBBwAAAgYDAAAAAQgFAAAAAQAKAQAAAgQAAAECBgAAAgABAAABDgcAAAAGKQgAAwEAAAAAAAAAAQYAAAAECgQAAAAAAAAATRcAAQAAAAAAAAAAAAA0PBoAAAAUFAoAAAAA/yYAAAAAAAAAAAAABwoAIQUAAAAAAAAZAAwUSCwAAAMAAAAAAAAAAAC9NgcIAAAABQAAAAAAWHUEAA8AAAAAAAAAABZmRxEAAAAABQ0AAAAAAFoYAAEAAAAAAgAAAAAAABBFMgUABAIAAAAAAP8jAAMCAAAAAAUBAgUAAAAAAAAGEgAAKAsADBYtBwAAAAAAAAAAAAAAVx07JQAAAAoOPx0BAACODQALAAAAAAAAAAAAWlgXAAAAAAAABh4MAABHFQAHAAAAAAIAAAAAACcnAAACAQAAAAAAAAO2NAIAAAAAAAAHAAAPEAoHAgIAAAAABxkAAAIAFQwAAAAAAC+hAwAAAP8+AwAAAAMAAAAAAAAAAAAHBQUAAAAJEwgBAQ0TCQAAAgQIBAACBAABAQEBAQAFAgACBQEAAAACAAAGDwMACQEAAA8AAAkEAAAACAAABwEAAwEAAAAQAgAAABkKAAsEAAAAAAEHAAIAAhUGAgAAAAIIAAAAAAAAAAAAAJ4kAA8BAAAAAAgEAAAAAQAAAAADBAEAAAAABw8KAAAAAAAAAAAAAAAbegYAAAAAAACAbhgAAEpKDQAAAAsJAAAAAAAAFiANAgAACgAABAAAAAArBAAAAAAAAEwwAQshBAABBQAAAAAABgAAAABkKgQEBQEAAAAAAAAAAgoGAAAAAAAAAwAAAAATCAAAAAAAAAAIDAMEAhUIAAAAAAAABjATAAAsQRsDAAACAAAAAAAAAAgVGgwAAAUAAAYAAAAAHQAAAAoEAAA/FAEAABYKDAAABgAAAAAAAAAAaSsAAAAABAAAAAAMAQIFBQYJCgIAAAEAAAAAAAAADAADAAAAAAcAAAA/IxEOAAAAAAA1EwAABVMEAAQAAAAAAAAKAAAbHgABAAAAAAAAAAAADlQEAAsAAAAAEEkRAAAGGw4BAAACAAEAAAAAAEglFQwAAAAABgAAAAAAEw4KAQAAAAAAABoAAEw8HAcABgQAAAgFAAAAGx4ABQIAAAAAACMAADtuEQACAAAAAgABAQAAAAsMAAAFAAIDAgAACgAADxMCAAAAAAAKAgACAAADCwACAAAADAAAAABJQBMEAAAAAQoHAAAAAAUDAAAAAAAAAgAAAAAPHQAAAAAAAAAAABAOG6EmAAAAAAAAXTtMIAAAXScDAAABAAAEAQAAAAEUIhEAAAYAAAAAAAAAYBQAAAAAAABKTxMAAAUKCAAAAAAAAgAAAAAAOCwPDAUACAAAAAAABwAECgAAAAMAAwAAAAAAAAkAAAAAAQAAAAoXDgALDAAAAgUAAAQsGwAAAK4rDAAABAAAAAAAAAAAJh0CAAAEAAAABhwAAAsPAAANAAAAFioKAAUAAAAAAAYAAAABBQAAACFNEgAEAQYAAAAAAAAAAwMAAAAAAAIAAAAAAAAvFQMAAA4JAAQKAAAABgQAAAAAAAAABQ4AAACERAoAAAAAAgAAAAAADRwMAAAKAwAGFA8AAAAECAAAAAAAABstABAcAAAAAA4AAAAADyAJAAAADwEAABMkDQAAAAAAAAcQFhEJBwEAAAAAAAAAGBMAAAYHAQADBAAAAAYUCAAAAAAAAAAABwwBAAkCAAAKCgAAAAADAAAHCAAADhIGAAAXAAAADSgAAAAHAAAXFAAAAAELAgAACw4AAAgAAAAAADEiEgsHAwAAAAAAAAEGCAEAAgoAAAICAAAAAAwMAAAAAAIAAAAAEw4NEgAAAAwBAABJJgAAB2EMABYAAAAAAAAAAAAAJRwGAAAKBgAICgAAAAAGAAAAAAAACGEYAAwFAAAAAAUEAAABAAAAAABdJwUAAwIAAAAFAAACAAQGAAAAAAAAAAIIAAAGAAAAAAAAAwcMCAEAABUBABIIAAAAJSMAAABjMAsAABEAAAAAAAAAADEqBwAADQAABAANEAAAAAAAAAMAAABIHQAAAAAAAQEAAAAAAAAAAAAASR0DAAAAAAADCQEAAAcAAgwLBAAAAwAAAwAAAAAAAAAAAAYNAgQAAAAWCwgHAAABAAcwEAAAKxwAAAkBAAAAAQAFAgAZLgAAAAANAQwAAAwCAAUAABcKAAkNABkSAAAUEQAABQsAAAABAwAAAG85AAAAAgAAAAAAAAAbQRQLDgEAAAACIBMAAAACAgAAAAAJAwoHAAAAIwsDDAAAAAAADhgAADcuJgQAAAAFAAAJAwAAAAMBAAAAAAAKAgAPAAANAAYKAAAAAAkDAAAAAA0SCwAAAAACAQAAAACDKAADBQAAAAAEBAAABQAAAQAAAAAAAAEAAAAdCwAPAAACCwcAAQAAAAgMAAAEEwAAAAYdAQAJRxYAAAAFAAAAAAAAAB0mCAAAAAAAAAAADwAABAAAIBcAAAAsLgoAAAADAAAAAAAAAAAAAAAAUy4AAAALAAAJAAMFAAUICAAAAwEAAAAAAAAAHhUAAAAAAAAWCgUIAAAZEQAAAAAAAQAaCAAAB18MAAkAAAwAAAEAAAA2KAEAAAUAAA8LABgAABwAAAAAAAACJiQGAAAEAAkAAAAAAAAAAAAAAIEgAA8HBQEAAAoGAAAAAAYHAAAAAgAAAAAAACczEwgACw8AAAUBAwMAAgAAAAAAAAAAAgAAAACgJgAAAAADAAAGAwADDhcCAAAEAAAFDwABBwAAAAAAAA4KAAAABAAAAA8JBQgCAAAAAAAKAAB+MAcICAAAAAAAAAMAABEWBwAAAAAAAAABAA8gLhUAAAAAAAAOCgAACAAIEQMAAAAAABsSAAAAZx4AAAAAAAABAAAAAAQZNxkAAAAAAAAABwAAYCEACAAAAAAACAAADAsCAAAAAAAAAL0xBAsOGBMABAgAAAAAAAAAAABqUBcAAwAAAAAAAAAA0mAeAAAAAAAAGQcADAgACRcAAAUAAAAiEAAAAHcVAAMAAAAAAAAAAAAAGDwYAAAAAAAAAA4HAFQhAAAAAAAAAAAEAQUGAAAAAAAAAAAndSsVAA4kAAAAAAAAABcNAAAAFigQAAABAAAAAAAAAB09IgAAAAAAAAkLAAQCAAYNAAAAAAAAKQoAAABoJwAAAgAEAAAAAAAAABsmCQAAAAACEgIAAABIJQgAAAAAAAAABAkCCAAAAAAAAAAKJy0bCgMPDQAAAAAAAAAAAAAAAC56MAYAAAAAAAAAHx0AXyYBAQAAAQwMAAAAAHCTHQAEAAAAAAAAABgOOUwRAAAABAscBAAAAACjOwQAAAAAAAAAAAIlElwtCQAHDwwAAwsAAAAACwYAAAEADAAAAAAAIy0YAgUAAAAABAkGAgEAAAAAAAIAAAAAAAAAAEkDAAgGDgQCCgAABQAGDQAAAAAAAABgHAAGAAMIAAEgGQEACwIAAAAFGAkAAAUAAgoCAAAAAB8PAAAAAAAAA00eAAAAAAAAAAAICAAHCw4EAAAXDgAAAAAAAAAIEAkGBwUAAAEHAwAAAAAAAgAbAAAAAAAHAwUOCwYFAwQFAwMAAAACAAMDAAAAAAAACgoAAAAJAgEGAAgGAAAQCAcHRxgAAAAAAAAAAAAAABnNCQATAAYOBQAAAAAAABMQAAAANDEIAAAOAAAADQQABAMCAAAAAAEABQAAAAAFMQoAAAAAAAQAAAAABRFZLA0AAAEFAQMDAAAAMyMAAAIAAAAAAAAAACCxHwABAAABAAAAAAACFhIAAAAAAAc8OiIEAAUTCQAAAAAAAQEDBAAAAAwcAgAADwsAAAEAAQACAAAPAwAAAAAAAAIAABMZAAAAAAAAAAIAAAAAOgwAAwAAAAAAAAAAAC1TDwAAAAkAAAAAAAAAWBYAAwAAAAAAAAkQBQAkBAAMAAAAAAAAAAAAKBgOAwAAAQAHCAAAAAstDAAAAAAMEQAAEgAADwAAAAAAAAIAAAAAAADuSgkAHxIAAAoJDAAABwACBgAAADQjAAAWDgwADgkAAB8FAAAOBwANHwwAAA0JAAAACA8AEQEAAQAAAAAAAAArNQEAAAQEAAEKAwoLAgEAAAAADAYAAAAABwAAAAAABAALEgAABwAAAAAAAAAaEwAAAAAAAAAABgIABgoNAwAAAhMAABoNAA4BAAAAAAAIBwMDAAAPAAATIAgAAAAAAAAACgoABiEAAAAAAAAAAGYVAB40HAAAAAAAAAAHAAAHERohAAAGBQAACAMABgEAAAAAAAAHAAAAAAAdHAYAAAYJAAAFDAISAAAQDQAABQQECQwDBgIFAAACAAAAAAAAAAoBAAAAGRUADQQAAAAAAAAACAAVAQAAAAAACxwQBAAGLhIAAAgAAAcAAAAAAAAWGAMAAAAAAAAAAAABACYWBQAABwAAAAAFAAIBFhMAAAADBQAAAAAADB8HAAcEAAAAAAIAAAAAkisFAAAACAEAAAABAAAlGQAAAAAIAAAAAAAAQCgAAAADABQHAAAAAAQDCAIAAAUAAAAKAgAACC4GAAAXCgQBAgADAwADBAAAAAAAAAAAAAAAAHA+HwsACA8OAgAAAAQCAAAAAAAADQAAAA8jHGE1Gw0AAAAYAAALAwAAABYJAAAAAAIAEgkAAxgMEhsMAAAAAAALCQA+QwkAAAABAAAAAAAREggIAAAAAAAAAwIAAAUHGCEJAAAAAAAAEA0AAAAAAQEAAAAFBAYAAAcEAAAAAAIRCQAAAAAAAAAPCgAAAAERAgABAAADFgAAAAAQCwAADgAAAwAAGgoAAAsKAAUPAwAGBwMIAAAACQMAAAAAAAAZKwEAAAAIAAAIBQAAAAwDAAAABQAAAAAFAAAAHwAAAAAAAAAAAAAEJEE/HwMAAAAAD0seAAAAAAEDAAUFAQAAAAAAAACBFgMRAAAAAAABAQUAAAkAAAAABgMAAAAAAAAQQhQAAA0IAwAAAAAADigHAAAABQAAAAYBAAMEAAQABQAACQAAAAAAAR0AAAAAAA0AAAIADRQGAB0iBgAAAABMJwEAAAAPDwAAAAAAAAAAAAAAPh4AAAECAAAAAAAEBAgGAAACAAAAAEwnAAAYEAoAAAAAAAcHAAUDAAA4QQkABgAAAQAAAAADAAQFAQAAAQAAAAAAAAB3MQsAAAIAAAAAAAQDBQ0GAAAAAAIDAAAAAABBNQUADAAAAQAAAAAAAAgwFwIAAAEAAgAAAAAANBYIAAAFAQAAAAAAAClAEQAAAAABAAEHBAAAKw0AAgAAAAAAAAAAAAAmMA8AAAAAAAAAAAEBDQYEFgAAAAAGBwAAAAApKgAAFQQACgMAAAALIwUAGwAAAAAAEgcAAAAQJAgAAAAAAgQBAgAAADUdCAAABAAAAAMAAAAYJAkAAAAAAAAEEgAACTwSAAQAAAAADRICAAAEAAAEAQAAAAAAAAAAAGwfAA8AAAAAAAAAAAAZfj0HAAEIBQAAAAAAAAYSAAAAAAEAAAAAAAJVMwwAAAAAAwAABgYAAAIDAAAAAAEAAAAAAABBQCMEAAAGAAAKAAkBAAAHAwAAAAkJAwAAAAAAAAYLBwAAAwsAAAMFAAAMBAAAAA0DAAADAgAAAAoMAAABAAAABQYAAAAMCQAAAAAAAQEAAAAJCgUIAwAAAwAAAAAAAAASJCAPAAAAAAAAAAQAACJREwAABQMAAAYABAEDAwAAAAIIAQAGAAAAAAABAgMBAAMBAAYCAAAAAAcAAAAAAQEBAAEABAACBAQEAAAAAAQHAgACAAABCwAAAAIEBAMAAAcBBQMCAAAKAAAAAwAABQECCgAAAAAJBgEEAAAOCwAAAAAAAAAAAAAIBRkOAAMAAAAAAAAAAAAABgMDCAMAAAAAAwAAAAgEAAAAAAAAAAAFDwoFBAAABwEAAAADAwgLAAALCAAAAgAABgkGAAAAAAMEAAADBgQCAAAAAgEHAQABAAAFAA0NAAABAAABBAAAAAALBQcCAAUIAAAGAAAADQYAAAEEAAAAAAYAAQcAAAMACgIABQsAAAAABwAACgwAAAAKAAMAAAABAAEAAAAAAQwNAAABAgAABAAAAA0JAAAAAAAIAAAIAAAADRQAAAAAAAAAAAAEAQAAAyQzLg4AAAAXAABKQBIBAAAHBgABAgAGAAAFFAAACQ8DAAEDAAkAAAQLAgAADAAFAwAAAAQMBgkICQUAAAMAAAUAAAUEBQACDwAABQAAAAIIBQAAAAAACQQAAAcAADgvBQIEAAATDQABFA4MAAAAFRUAAAAFAAANGxMNDgABEgAAAwAABAAACAAAAAAAChEAAAAAACVoLwkAABQXAgAAAggAAAkFAAIAAAYQDAoWAABKGQAJAAAAAAQRAwAIAAAAAAAmEwAHAAAAAAMXDAIGAAAAAAAbFQAAAAAAAAAUIgQDAAAAAAAzRgoAAAULAAAABQAECAIFAAAAAAAAAAAFAAAJHQcAAAAAAAAAAAAAADJBAAAAAAAAMYkqAAAAUDYJAAADAAAAAAAAAAA9FAABAAAAABELAAAAAAMAAAAAEAQARhYAAAAAAQUAAAAAAAAAAAAAAGEVAA0AAAMEAAAAAAUHAQEBAAIAAAAAAAAAACAEAAAABgcFAAAADQ0AFAcAAAAAAAAAAh8HADAtCgAAAAAAAQYAAAAAOSgAAAgDAAAQAAkVAAAAAAAGAAAAAxwhAAADCwwHAAAAAAAAAAAAABg0AwAZAgAAAAIHAAAKAQAAAAYGAAAJFAAAAQAADwEAAAYABxcSAAAABgEAAgAAAgAAAAAAAAC3PxEMAAAAAAAEAQQABAAABBEAAAcMDgcAAAAABQAAAwABBwAAAwAAAA8OAQAAAAAAAAALFwAApiYAAAABAAAAAAAOAwATFAUIAAAGAAAAAAAARy8EAAAAAAAAFAgAAAAJGQQBAQAAAAoZAAAAQTcEAAAAAAAABgAAAAAQPRwAAAAAAAAAAAAAiXUWAAAAAAAHAAAAAAsAAAAAAAAAAACRIwAPABQLAAAAAAAAAAAAAAARdC4LCAAAAAAAAAAAL5wqAQMAAAAAABkKAAAAABcGAgUAAAASGAAAAC1XDgAAAAAAAAEAAAAABUAdAAAAAAAAAAAAAHKUGAAAAAAAAAAAAwQBAAAAAAEAAAAAaj8UAAAbDQAAAAAAAAAQCQcAACAfDAAAAAAAAAAADwcsIwUHAAAAAAAHDgAAAAAiCwAAAAACIwUAAABJIgAECQAAAAAAAAAAAAAtShcAAAAAAAAAAAAUdxsAAAAAAAAACAAAAAUAAAAAAAAAAL40GAcAEA4ADwAAAAAAJiQJAAUCAwIDAAABAAIAAAAAMgwACSgAAAAACAACAAAFBwMAAAAAAAAAAAAAS3gtAAADBAAPAQkAAAAAAAsFAAEBAAAAAAAAEa8nAwUAAAAAAAMGBAAAAAACAAAAAAKuRxMBAAARAAIIAAAAAAQIAAAAMkYMAwEAAAAAAAAAB4FKEgIAAAAAAA8OAAAAABEOBAIAAAAPGQAAABBeFAAAAAAAAAIEAAAAADQwAwAAAAAAAAAAAAD/FQABAAAAAAAACwAAAAYBAAAAAAAPdz4OAAAVGwgAAAAEAAAAAAAAAFFVGgAAAAAAAAAAACaJZxYAAAAAAAAAFgIAAAA2GQAAAAAAFB4CAAAIUxoAAAAAAAAAAgAAAABvJwAAAAAAAAAAAAAArCYBAAAAAAAFAAAAAAcEAAAAAAAAACNCFwAALBwAAgAAAAAAFw0AAAAVFRgMAAAAAAAAAAAEFDERAAAAAAAAAAsAAAADEAIAAAAAABAeBAAAAjkVCAAAAAAAAAAAAABmRwwEAAAAAAAAAAAAJIMnEgcAAAAAAAAABQYAHxAGAAAQAAAAAAAAAGZCEQAAFwQAAAgMDQAAAAMAAAAACwsBAAAIAwANGgEAAAAUFAAAAxMBAAsAAAAWGRcIAAABBgAABwAAAAAHBgAEAAAFAAwJAAAQFAACAwEAAAAhMhcAAAAAAAYKAAABBgcAAAENEwQAAAAAAAAXIhYNAAASAAACDQQAABEKAAADCQAAAAAAAEAeBQAAAAAAAAAAAAsHAAweBQAAAAAFDyQyAwAAMisHAAAGAAAAAAAAAABkKQAAAAAAARoMAAAAAAAAAAAAAAAphgsABwAGAQAEAAAAAAAAAAsIS2IQAAAAAAAAAAIKAAAAAwAACAAAABUAAAAAAEYUAAAAAAAAAAAAAAAbZBMAFQsAAAAHDg0AAFAcAAoAAAgAAAAAAAA7kh4AAAAAAAAEAAADAgAAAAAJAAAGADYFAAMAEhoAAAACAgAGDQAOAABsJQAAAAAAAAAAAAAAFh0EAAAAAAAFAAAAAAx4GgAAAAEAAAMOFAAAACQXAAEAAAAdJh8AAAAHHA4AAAAAAAAAAAAAAGknAAAABQAAExUAAAIAAAAAAQEAAACrEwAAAAkEAAAACgAAAAAAACI1XxoHAAABAAMCBgAAAgUBAQIBAgAAAAAAAAAALhgSDwAAEgAAAQQAAAAACQIAAAAAAAAAAAAAl0QMAAAAEgAEEAAABAEAAggAAAADAAAAAAAAQX8TAAoAAAAAAAAAAQEAAAAAAAAAAAAIDgAAAD4LAAcADAAAAAcHAQAAEwEAAAAACgUAAAAMD1UlAAAAAAAACRMLAQAAFRoACQAAAAMwSQUAABpQDAAAAAQAAAAABQAAVywAAAIQCwAGCwAAAAAAAAAAAAAAAKIiAAAAABMEAAAAAAMAAAAAERWiNQkAAAACEBACAAAAAAUBAAAHAAAGBQMCAABGIwAAAAABAAEAAAAAAFVFBgAAAAACCyUNAAAeUQUADAABAAAAAAAAAMwgAAwCAAACAAAFDQAAAAAAAAAAFRICGgAAAAApDQAABQAACBIAAAoAPRYADAAAAAAAAAADBAotGgQAAAAAAAAAADwqWCcAAAAAAAAJFAgABAAOFwAAAAAACRozAAAIBTAAAAgEDAAABw0FAAANBgAAAAMDAAAAAAAAADo1AAAEFhcAAAUOAAAAAwQDAAAAAAcOAAAGAAcRAAAAAAAAAAAAAAAfmC0PAQAAFgEAAAA0HABnJAcNAAAAAAgEAAAAhE0PAgkAAAAAAABJIwAnPxAKEwAAAA8MAAAAHYUiBgQAAAAAAAAtOAAdVCQAAAAAAAAZDgMAAAAmDwAAAAMAByQSAAAAAAAAAAAAAAAAAAAAAAAAAQAAAQAAAAAAAQEAAgAAAAAAAQAAAAAAAwQAAQAAAAACAwAAAgAAAAAAAAAAAAAAAAAAAAA='};   // its onset envelope (20 ms steps): lines up a singer's copy, which may start a little earlier or later
+function recAt(b){ const M=REC.map; if(b<=M[0][0]) return M[0][1]+(b-M[0][0])*60/REC.bpm;   // seconds into the recording for a score beat
+  for(let i=1;i<M.length;i++) if(b<=M[i][0]){ const [b0,t0]=M[i-1],[b1,t1]=M[i]; return t0+(b-b0)*(t1-t0)/(b1-b0); }
+  const [b0,t0]=M[M.length-1]; return t0+(b-b0)*60/REC.bpm; }
+function recBeat(t){ const M=REC.map; if(t<=M[0][1]) return M[0][0]+(t-M[0][1])*REC.bpm/60;    // ...and back
+  for(let i=1;i<M.length;i++) if(t<=M[i][1]){ const [b0,t0]=M[i-1],[b1,t1]=M[i]; return b0+(t-t0)*(b1-b0)/(t1-t0); }
+  const [b0,t0]=M[M.length-1]; return b0+(t-t0)*REC.bpm/60; }
+const recRate=()=>Math.max(0.5,Math.min(1.5,S.bpm/REC.bpm));
+function songEnvelope(x,sr){ const hop=Math.round(sr*0.02), win=hop*2, n=Math.max(0,Math.floor((x.length-win)/hop)+1); const e=new Float32Array(n);
+  for(let k=0;k<n;k++){ let s=0; const o=k*hop; for(let i=0;i<win;i+=2) s+=x[o+i]*x[o+i]; e[k]=Math.log(1e-9+s/(win/2)); }
+  const f=new Float32Array(n); for(let k=1;k<n;k++) f[k]=Math.min(4,Math.max(0,e[k]-e[k-1])); return f; }
+function bestLag(R,E,r0,r1,maxLag){ let ra=0,rn=0; for(let k=r0;k<r1;k++){ ra+=R[k]; rn++; } const rm=ra/rn; let best={lag:0,score:-2}; const sc=[];
+  for(let L=-maxLag;L<=maxLag;L++){ let sxy=0,sxx=0,syy=0,sy=0,c=0; for(let k=r0;k<r1;k++){ const j=k+L; if(j<0||j>=E.length) continue; sy+=E[j]; c++; }
+    if(c<(r1-r0)*0.6){ sc.push(-2); continue; } const ym=sy/c;
+    for(let k=r0;k<r1;k++){ const j=k+L; if(j<0||j>=E.length) continue; const a=R[k]-rm, b=E[j]-ym; sxy+=a*b; sxx+=a*a; syy+=b*b; }
+    const s=sxy/Math.sqrt(sxx*syy+1e-12); sc.push(s); if(s>best.score) best={lag:L,score:s}; }
+  const i=best.lag+maxLag, a=sc[i-1], b=sc[i], c=sc[i+1]; let d=0; if(a>-2&&c>-2&&(a-2*b+c)<0) d=0.5*(a-c)/(a-2*b+c);
+  return {lag:best.lag+d, score:best.score}; }
+function alignSong(R,E){ const m=Math.round(15/0.02), early=bestLag(R,E,0,Math.min(R.length,3000),m), late=bestLag(R,E,Math.max(0,R.length-3500),R.length-500,m);
+  return {off:early.lag*0.02, score:early.score, lateOff:late.lag*0.02, lateScore:late.score}; }
+let refEnv=null;
+function refEnvelope(){ if(!refEnv){ const s=atob(REC.fp); refEnv=new Float32Array(s.length); for(let i=0;i<s.length;i++) refEnv[i]=s.charCodeAt(i)/255*4; } return refEnv; }
+async function stretchMono(x,sr,i0,i1,r,onProgress){ // plays x[i0..i1) at speed r with the pitch kept (WSOLA); output sample 0 = input time t0
+  i0=Math.max(0,i0|0); i1=Math.min(x.length,i1|0);
+  const N=2*Math.round(sr*0.021), Hs=N/2, Ha=Hs*r, tol=Math.round(sr*0.012), D=4, M=Math.floor(Hs/D), Td=Math.floor(tol/D);
+  const nF=Math.max(1,Math.floor(((i1-i0)-N-2*tol)/Ha)); const out=new Float32Array(nF*Hs+N); const w=new Float32Array(N); for(let j=0;j<N;j++) w[j]=0.5-0.5*Math.cos(2*Math.PI*j/N);
+  const xd=new Float32Array(Math.ceil(x.length/D)+1); for(let k=Math.floor(i0/D);k<Math.min(xd.length,Math.ceil(i1/D)+1);k++){ let s=0; for(let q=0;q<D;q++) s+=x[k*D+q]||0; xd[k]=s; }
+  let prev=i0, t=performance.now();
+  for(let f=0;f<nF;f++){ const ideal=Math.round(i0+tol+f*Ha); let sel=ideal;
+    if(f>0){ const tgt=prev+Hs, td=Math.floor(tgt/D); let best=-1e30, bk=ideal;
+      for(let dk=-Td;dk<=Td;dk++){ const cd=Math.floor(ideal/D)+dk; let s=0,e=1e-9; for(let j=0;j<M;j++){ const v=xd[cd+j]; s+=v*xd[td+j]; e+=v*v; } const sc=s/Math.sqrt(e); if(sc>best){best=sc;bk=cd*D;} }
+      let best2=-1e30; sel=bk; for(let d=-D+1;d<D;d++){ const c=bk+d; if(c<i0||c+N>i1) continue; let s=0,e=1e-9; for(let j=0;j<Hs;j+=2){ const v=x[c+j]; s+=v*x[tgt+j]; e+=v*v; } const sc=s/Math.sqrt(e); if(sc>best2){best2=sc;sel=c;} } }
+    sel=Math.max(i0,Math.min(i1-N,sel)); const o=f*Hs; for(let j=0;j<N;j++) out[o+j]+=w[j]*x[sel+j]; prev=sel;
+    if(performance.now()-t>40){ if(onProgress) onProgress(f/nF); await new Promise(res=>setTimeout(res,0)); t=performance.now(); } }
+  return {data:out, t0:(i0+tol)/sr}; }
+let song=null, songLoading=false, recSeg=null, recCache=null, recCur=null, recNext=null, recNodes=[], recEndDone=false;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function setRecInfo(html,bad){ const e=$('recInfo'); e.innerHTML=html; e.className=bad?'bad':''; }
+function showSong(){
+  $('recSync').hidden=S.src!='rec'||!song; $('recPick').textContent=song?'Change file…':'Choose song file…';
+  if(songLoading) return;
+  if(!song) setRecInfo('Choose your own copy of Pentatonix’s “Go Tell It On The Mountain” (mp3, m4a…). It stays on this device; nothing is uploaded.');
+  else if(song.ok) setRecInfo('<b>✓</b> '+esc(song.name)+' · lined up with the score');
+  else setRecInfo('“'+esc(song.name)+'” does not match the Pentatonix recording this page is mapped to, so it may not line up with the score. Choose another file, or adjust Sync.',true); }
+async function loadSong(bytes,name,fromStore){
+  songLoading=true; setRecInfo('Loading '+esc(name)+'…');
+  try{ const ab=await new OfflineAudioContext(1,1,44100).decodeAudioData(bytes.slice(0));
+    const sr=ab.sampleRate, n=ab.length, buf=new AudioBuffer({length:n,numberOfChannels:1,sampleRate:sr}), x=buf.getChannelData(0);
+    for(let c=0;c<ab.numberOfChannels;c++){ const d=ab.getChannelData(c); for(let i=0;i<n;i++) x[i]+=d[i]/ab.numberOfChannels; }
+    const a=alignSong(refEnvelope(),songEnvelope(x,sr));
+    song={buf,x,sr,name,off:a.off,score:a.score,ok:a.score>=0.5&&Math.abs(a.lateOff-a.off)<0.15}; recCache=null;
+    if(!fromStore) idbPut({name,bytes});
+  }catch(err){ song=null; songLoading=false; setRecInfo('Could not read “'+esc(name)+'” as audio ('+esc(err&&err.message||err)+'). Try an mp3 or m4a file.',true); return; }
+  songLoading=false; showSong(); }
+function idb(){ return new Promise((res,rej)=>{ const q=indexedDB.open('woodshed',1); q.onupgradeneeded=()=>q.result.createObjectStore('files'); q.onsuccess=()=>res(q.result); q.onerror=()=>rej(q.error); }); }
+async function idbPut(v){ try{ const db=await idb(); db.transaction('files','readwrite').objectStore('files').put(v,'gotell-song'); }catch(e){} }
+async function idbGet(){ try{ const db=await idb(); return await new Promise(res=>{ const q=db.transaction('files').objectStore('files').get('gotell-song'); q.onsuccess=()=>res(q.result||null); q.onerror=()=>res(null); }); }catch(e){ return null; } }
+async function restoreSong(){ if(song||songLoading) return; songLoading=true; setRecInfo('Loading your saved copy of the song…'); const v=await idbGet(); songLoading=false;
+  if(v&&v.bytes) await loadSong(v.bytes,v.name,true); else showSong(); }
+async function recSegment(r,from,to){ // the recording from..to (seconds), slowed down or sped up to speed r
+  if(recCache&&recCache.r==r&&recCache.from<=from+1e-6&&recCache.to>=to-1e-6) return recCache.seg;
+  const s=song, i0=Math.floor(Math.max(0,from)*s.sr), i1=Math.ceil(Math.min(s.buf.duration,to)*s.sr); if(i1-i0<s.sr*0.3) return null;
+  $('hint').textContent='Preparing the recording at '+Math.round(r*100)+'% speed (the pitch stays the same)…';
+  const {data,t0}=await stretchMono(s.x,s.sr,i0,i1,r,p=>{ $('play').textContent='Preparing… '+Math.round(p*100)+'%'; });
+  const buf=new AudioBuffer({length:data.length,numberOfChannels:1,sampleRate:s.sr}); buf.copyToChannel(data,0);
+  const seg={buf,t0,r}; recCache={r,from,to,seg}; return seg; }
+function playRec(when,ft){ // start the prepared recording so that its moment ft (seconds into the file) sounds at audio time `when`
+  const s=recSeg; if(ft<s.t0){ when+=(s.t0-ft)/s.r; ft=s.t0; }
+  let off=(ft-s.t0)/s.r; const now=ctx.currentTime; if(when<now+.005){ off+=now+.005-when; when=now+.005; }
+  if(off>=s.buf.duration) return null;
+  const src=ctx.createBufferSource(), g=ctx.createGain(); src.buffer=s.buf; src.connect(g); g.connect(gRec);
+  g.gain.setValueAtTime(0,when); g.gain.linearRampToValueAtTime(1,when+.012); src.start(when,off);
+  const n={src,g}; recNodes.push(n); return n; }
+function fadeRec(n,t,d){ if(!n) return; try{ n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value,t); n.g.gain.linearRampToValueAtTime(0,t+d); n.src.stop(t+d+.05); }catch(e){} }
+function speedNote(){ const el=$('speedNote'); if(S.src!='rec'){ el.textContent=''; return; } const r=S.bpm/REC.bpm, rr=recRate();
+  el.textContent=Math.abs(r-1)<0.004?'· recording at full speed':'· recording at '+Math.round(rr*100)+'% speed'+(Math.abs(rr-r)>1e-6?' (as '+(rr<1?'slow':'fast')+' as it goes)':''); }
+function setSrcUI(){ const rec=S.src=='rec';
+  document.querySelectorAll('#srcSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s==S.src));
+  $('recPick').hidden=!rec; $('recInfo').hidden=!rec; $('vChoirLab').textContent=rec?'Recording':'Choir'; $('vChoir').value=S[choirKey()];
+  const L=rec?['1 · My line only','2 · Recording + my line','3 · Recording only']:['1 · My line only','2 · With full choir','3 · Choir without my line'];
+  const T=rec?['Your line played loudly; the recording is muted','The recording, with your line played on top','Just the recording; you carry your own line']:['Your line played loudly, no other voices','Your line plus the other voices','Other voices only; you carry your own line'];
+  document.querySelectorAll('#presets button').forEach((b,i)=>{ b.textContent=L[i]; b.title=T[i]; });
+  markPreset(); applyGains(); speedNote(); showSong(); }
+document.querySelectorAll('#srcSeg button').forEach(b=>b.onclick=()=>{ if(playing) stop(false); S.src=b.dataset.s; save(); setSrcUI(); if(S.src=='rec') restoreSong(); });
+$('recPick').onclick=()=>$('recFile').click();
+$('recFile').onchange=async()=>{ const f=$('recFile').files[0]; $('recFile').value=''; if(!f) return; if(playing) stop(false); song=null; await loadSong(await f.arrayBuffer(),f.name,false); };
+$('recNudge').value=S.recNudge; $('recNudge').addEventListener('change',()=>{ S.recNudge=Math.max(-2000,Math.min(2000,Math.round(+$('recNudge').value||0))); $('recNudge').value=S.recNudge; save(); });
+
 /* ---------- transport ---------- */
-let playing=false, stepping=false, seq=[], seqI=0, segT0=0, segBeat0=0, segEndBeat=0, timer=null, countBeats=0, passNo=0;
-const spb=()=>60/S.bpm;
+let playing=false, stepping=false, preparing=false, seq=[], seqI=0, segT0=0, segBeat0=0, segEndBeat=0, timer=null, countBeats=0, passNo=0;
+const clock={rec:false,r:1,f0:0,off:0};   // with the recording, the beat follows the recording's own timing
+const spb=()=>60/(clock.rec?REC.bpm*clock.r:S.bpm);
+function toTime(b){ return clock.rec? segT0+(recAt(b)-clock.f0)/clock.r : segT0+(b-segBeat0)*spb(); }
+function toBeat(t){ return clock.rec? recBeat(clock.f0+(t-segT0)*clock.r) : segBeat0+(t-segT0)/spb(); }
 function buildSeq(){ const b0=(S.from-1)*4, b1=S.to*4; seq=[];
   for(const p in PLAY){ PLAY[p].forEach(n=>{ if(n[0]>=b0-1e-6 && n[0]<b1-1e-6) seq.push({t:n[0],d:Math.min(n[1],b1-n[0]),m:n[2],p}); }); }
   for(let b=b0;b<b1;b++) seq.push({t:b,click:true,acc:(b%4)==0});
   seq.sort((a,b)=>a.t-b.t); segBeat0=b0; segEndBeat=b1; }
-function beatNow(){ return segBeat0+(ctx.currentTime-segT0)/spb(); }
-function reanchor(){ const b=beatNowOld; segT0=ctx.currentTime-(b-segBeat0)*spb(); }
+function beatNow(){ return toBeat(ctx.currentTime); }
+function reanchor(){ if(clock.rec){ stop(false); $('hint').textContent='Tempo changed. Press Play to hear the recording at the new speed.'; return; }
+  const b=beatNowOld; segT0=ctx.currentTime-(b-segBeat0)*spb(); }
 let beatNowOld=0;
 let testing=false;
 async function start(test){
+  if(preparing) return;
   if(stepping) stopStep(); ac(); await ctx.resume(); testing=!!test;
   if(testing){ const ok=await ensureMic(); if(!ok){ testing=false; return; } S.mic=true; $('mic').checked=true; save(); }
   else if(S.mic){ const ok=await ensureMic(); if(!ok){ S.mic=false; $('mic').checked=false; } }
-  buildSeq(); seqI=0; passNo=0; frames=[]; clearResults(S.from-1,S.to-1); $('report').hidden=true;
+  const withRec=!testing&&S.src=='rec';
+  if(!withRec&&$('micErr').textContent.startsWith('The microphone also hears')) $('micErr').textContent='';
+  if(withRec&&!song){ $('hint').textContent=songLoading?'The recording is still loading. Try again in a moment.':'To play along with the recording, first choose your copy of the song (“Choose song file…”), or switch “Play along with” back to Synth voices.'; return; }
+  clock.rec=false; buildSeq(); seqI=0; passNo=0; frames=[]; clearResults(S.from-1,S.to-1); $('report').hidden=true;
   countBeats=(S.countin||testing)?4:0; let lead=0;
+  if(withRec){ const r=recRate(), off=song.off+S.recNudge/1000, from=recAt(segBeat0-countBeats)+off-0.1, to=recAt(segEndBeat)+off+3;
+    if(Math.abs(r-1)<0.004) recSeg={buf:song.buf,t0:0,r:1};
+    else { preparing=true; try{ recSeg=await recSegment(r,from,to); }catch(e){ recSeg=null; } preparing=false; $('play').textContent='▶ Play'; if(!recSeg) return; await ctx.resume(); }
+    Object.assign(clock,{rec:true,r:recSeg.r,off,f0:recAt(segBeat0)});
+    $('micErr').textContent=micOn&&!S.phones?'The microphone also hears the recording through your speakers. For reliable marking, wear headphones and tick “I’m wearing headphones”.':''; }
   if(testing){ const first=NOTES.find(n=>n.t>=segBeat0-1e-6&&n.t<segEndBeat);
     if(first&&S.tStart){ lead=2.1; const t=ctx.currentTime+.08; first.m.forEach(m=>tone(m+(S.octUp?12:0),t,1.6,gTest,'bass')); }
     $('hint').textContent=(first&&S.tStart?'Starting note: '+first.n.map(pretty).join(' / ')+'. ':'')+'After the count-in you sing alone'+(S.tClick?', with only the click':'')+'. Marked on pitch and rhythm.'; }
-  segT0=ctx.currentTime+.15+lead+countBeats*spb();
-  for(let i=0;i<countBeats;i++) click(segT0-(countBeats-i)*spb(),i==0);
+  segT0=ctx.currentTime+.15+lead+(clock.rec?(recAt(segBeat0)-recAt(segBeat0-countBeats))/clock.r:countBeats*spb());
+  for(let i=0;i<countBeats;i++) click(toTime(segBeat0-countBeats+i),i==0);
+  recNodes=[]; recNext=null; recEndDone=false;
+  if(clock.rec) recCur=playRec(toTime(segBeat0-countBeats),recAt(segBeat0-countBeats)+clock.off);   // the count-in plays the bar before, too
   playing=true; $('play').textContent='■ Stop'; if(testing){ $('test').textContent='■ Stop test'; $('test').classList.add('on'); } lastLine=-1; evalI=NOTES.findIndex(n=>n.t>=segBeat0-1e-6); if(evalI<0) evalI=NOTES.length;
   startRec(); timer=setInterval(schedule,40); schedule();
 }
 function schedule(){
   if(!playing) return; const now=ctx.currentTime, ahead=now+.22;
-  while(seqI<seq.length){ const e=seq[seqI], t=segT0+(e.t-segBeat0)*spb(); if(t>ahead) break;
+  while(seqI<seq.length){ const e=seq[seqI], t=toTime(e.t); if(t>ahead) break;
     if(t>=now-.05){ const tt=Math.max(t,now+.005);
       if(e.click){ if(!testing||S.tClick) click(tt,e.acc); }
       else if(testing){ /*TESTHOOK*/ }
-      else if(e.p==VOICE) e.m.forEach(m=>tone(m+(S.octUp?12:0),tt,e.d*spb()*.94,gBass,'bass'));
-      else e.m.forEach(m=>tone(m,tt,e.d*spb()*.94,gChoir,e.p)); }
+      else if(e.p==VOICE) e.m.forEach(m=>tone(m+(S.octUp?12:0),tt,(toTime(e.t+e.d)-t)*.94,gBass,'bass'));
+      else if(!clock.rec) e.m.forEach(m=>tone(m,tt,(toTime(e.t+e.d)-t)*.94,gChoir,e.p)); }
     seqI++; }
-  const endT=segT0+(segEndBeat-segBeat0)*spb();
+  const endT=toTime(segEndBeat);
+  if(clock.rec&&!recEndDone&&S.loop&&!testing&&now>endT-.3){ recEndDone=true; recNext=playRec(endT,clock.f0+clock.off); fadeRec(recCur,endT-.006,.012); }   // seamless jump back for Repeat
   if(seqI>=seq.length && now>endT-.2){
-    if(S.loop&&!testing){ const again=()=>{ if(!playing) return; finishPass(true); segT0=endT; seqI=0; passNo++; evalI=NOTES.findIndex(n=>n.t>=segBeat0-1e-6); };
+    if(S.loop&&!testing){ const again=()=>{ if(!playing) return; finishPass(true); segT0=endT; seqI=0; passNo++; evalI=NOTES.findIndex(n=>n.t>=segBeat0-1e-6);
+        if(clock.rec){ recCur=recNext||playRec(endT,clock.f0+clock.off); recNext=null; recEndDone=false; } };
       if(now>=endT-.03) again(); }
     else if(now>endT+.35+S.lat/1000) stop(true);
   }
 }
 function stop(finished){ if(!playing) return; playing=false; clearInterval(timer);
   live.forEach(o=>{ try{o.stop(ctx.currentTime+.03);}catch(e){} }); live=[]; $('play').textContent='▶ Play'; $('test').textContent=testLabel(); $('test').classList.remove('on');
+  const fd=!finished?.04:segEndBeat>=NBARS*4?2.5:.3; recNodes.forEach(n=>fadeRec(n,ctx.currentTime,fd)); recNodes=[]; recCur=recNext=null;   // at the very end, let the last chord ring
   finishPass(false); stopRec(); testing=false; }
 $('play').onclick=()=>{ playing?stop(false):start(false); };
 $('test').onclick=()=>{ playing?stop(false):start(true); };
 document.addEventListener('keydown',e=>{ if(e.code=='Space' && !/INPUT|BUTTON/.test(document.activeElement.tagName)){ e.preventDefault(); $('play').click(); } });
 
 /* ---------- microphone & pitch ---------- */
-let micStream=null, analyser=null, buf=null, micOn=false;
-async function ensureMic(){
-  if(micStream) return true; $('micErr').textContent='';
+let micStream=null, analyser=null, buf=null, micOn=false, micPending=null, micHeardAt=0, micState='';
+function ensureMic(){ if(micStream) return Promise.resolve(true); return micPending||(micPending=openMic().finally(()=>{ micPending=null; })); }   // one request at a time
+async function openMic(){
+  $('micErr').textContent='';
   try{ ac(); const ec=!S.phones;
     micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:ec,noiseSuppression:false,autoGainControl:false,channelCount:1}});
     const src=ctx.createMediaStreamSource(micStream); const hp=ctx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=55;
-    analyser=ctx.createAnalyser(); analyser.fftSize=4096; analyser.smoothingTimeConstant=0; src.connect(hp); hp.connect(analyser); buf=new Float32Array(4096); micOn=true; return true;
+    analyser=ctx.createAnalyser(); analyser.fftSize=4096; analyser.smoothingTimeConstant=0; src.connect(hp); hp.connect(analyser); buf=new Float32Array(4096); micOn=true; micHeardAt=performance.now(); return true;
   }catch(err){ $('micErr').textContent='Could not use the microphone ('+(err&&err.name||err)+'). Allow microphone access for this page in your browser, then tick “Listen to me” again. Chrome or Edge work best when opening this file directly.'; return false; }
 }
-function stopMic(){ if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; analyser=null; micOn=false; } }
+function stopMic(){ if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; analyser=null; micOn=false; } lastPitch=null; smooth=[]; micStatus(''); }
+const NOSOUND='No sound is coming from the microphone';
+function micStatus(s){ micState=s; const e=$('micErr'), shown=e.textContent.startsWith(NOSOUND);
+  if(s=='silent'&&!shown){ const tr=micStream&&micStream.getAudioTracks()[0], lab=tr&&tr.label?' (“'+tr.label+'”)':'', ua=navigator.userAgent,
+      br=/Firefox\//.test(ua)?'Firefox':/Edg\//.test(ua)?'Edge':/Chrome\//.test(ua)?'Chrome':/Safari\//.test(ua)?'Safari':'your browser';
+    e.textContent=NOSOUND+lab+'. On a Mac, open System Settings → Privacy & Security → Microphone, switch on '+br+', then quit and reopen '+br+'. Also check System Settings → Sound → Input: the right microphone is selected and its volume is up.'; }
+  else if(s!='silent'&&shown) e.textContent=''; }
 /* YIN pitch detector */
 function detect(x,sr,fmin,fmax){
   const tauMin=Math.max(2,Math.floor(sr/fmax)), tauMax=Math.min(2040,Math.ceil(sr/fmin)), W=x.length-tauMax; if(W<600) return null;
@@ -534,7 +671,10 @@ let frames=[];  // {b:beat, m:midi float}
 let lastPitch=null, smooth=[];
 function analyse(){
   if(!micOn||!analyser) { lastPitch=null; return; }
+  if(ctx.state!='running'){ lastPitch=null; micStatus('paused'); return; }   // a paused audio clock would freeze the reading on its last value
   analyser.getFloatTimeDomainData(buf);
+  let pk=0; for(let i=0;i<4096;i+=4){ const a=Math.abs(buf[i]); if(a>pk) pk=a; }
+  const nowMs=performance.now(); if(pk>1e-6) micHeardAt=nowMs; micStatus(nowMs-micHeardAt>2500?'silent':'');   // pure digital silence: blocked or muted input
   const need=Math.min(4096, Math.ceil(ctx.sampleRate/FMIN)+1800);
   const sub=buf.subarray(4096-need); let e2=0; for(let i=0;i<sub.length;i+=4) e2+=sub[i]*sub[i]; const rms=Math.sqrt(e2/(sub.length/4));
   const r=detect(sub,ctx.sampleRate,FMIN,FMAX);
@@ -542,7 +682,7 @@ function analyse(){
   smooth.push(m); if(smooth.length>3) smooth.shift();
   if(m!=null){ const v=smooth.filter(v=>v!=null).sort((a,b)=>a-b); m=v[Math.floor(v.length/2)]; }
   lastPitch=m;
-  if(playing){ const tWin=ctx.currentTime-(need/2)/ctx.sampleRate-S.lat/1000; const b=segBeat0+(tWin-segT0)/spb(); frames.push({b,m,p:passNo,r:rms}); }
+  if(playing){ const tWin=ctx.currentTime-(need/2)/ctx.sampleRate-S.lat/1000; const b=toBeat(tWin); frames.push({b,m,p:passNo,r:rms}); }
 }
 function compare(m,n){ // returns {c: cents vs best target, cls, oct}
   let best=null; for(const t of n.m){ const c=(m-t)*100; if(best==null||Math.abs(c)<Math.abs(best)) best=c; }
@@ -608,7 +748,7 @@ function finishPass(looping){
   const onRel=timed.filter(n=>Math.abs(n.res.on-offMed)<=ONTIME).length;
   const rhPct=timed.length?Math.round(100*onT/timed.length):null, pPct=Math.round(100*ok/ns.length);
   const offTime=n=>n.res.on!=null&&Math.abs(n.res.on)>ONTIME;
-  let h=`<h3>${testing?'Test result':'Your take'} — ${VOICE}, ${rangeName()} at ${S.bpm} bpm${testing?', no accompaniment':''}${looping?' (repeat '+(passNo+1)+')':''}</h3><div class="stat">
+  let h=`<h3>${testing?'Test result':'Your take'} — ${VOICE}, ${rangeName()} at ${Math.round(60/spb())} bpm${testing?', no accompaniment':clock.rec?', with the recording':''}${looping?' (repeat '+(passNo+1)+')':''}</h3><div class="stat">
    <div><b style="color:var(--ok)">${pPct}%</b>pitch: notes in tune (${ok} of ${ns.length})</div>
    <div><b style="color:var(--accent)">${rhPct==null?'–':rhPct+'%'}</b>rhythm: entries on the beat${timed.length?' ('+onT+' of '+timed.length+')':''}</div>
    <div><b style="color:var(--near)">${near}</b>close</div><div><b style="color:var(--bad)">${bad}</b>wrong note</div><div><b style="color:var(--miss)">${miss}</b>not heard</div></div>`;
@@ -643,7 +783,7 @@ function finishPass(looping){
   R.querySelectorAll('button[data-bar]').forEach(b=>b.onclick=()=>{ const n=+b.dataset.bar; S.from=n; S.to=n; S.loop=true; S.bpm=Math.max(30,Math.round(S.bpm*0.75));
     $('from').value=n; $('to').value=n; $('loop').checked=true; setBpm(S.bpm); onSetting('from'); const p=xAt((n-1)*4); if(p) $('scoreWrap').scrollTo({top:Math.max(0,(p.L.top-50)*svg.getBoundingClientRect().height/SVGH),behavior:'smooth'}); window.scrollTo({top:0,behavior:'smooth'}); });
   const fx=$('fixLat'); if(fx) fx.onclick=()=>{ S.lat=Math.max(0,Math.min(400,Math.round((S.lat+offMed)/10)*10)); $('lat').value=S.lat; $('latV').textContent=S.lat; save(); fx.textContent='Delay allowance set to '+S.lat+' ms'; fx.disabled=true; };
-  if(!looping) try{ const hist=JSON.parse(localStorage.getItem('gotell-hist')||'[]'); hist.push({d:Date.now(),from:S.from,to:S.to,bpm:S.bpm,pct:pPct,rh:rhPct,test:testing,voice:VOICE});
+  if(!looping) try{ const hist=JSON.parse(localStorage.getItem('gotell-hist')||'[]'); hist.push({d:Date.now(),from:S.from,to:S.to,bpm:Math.round(60/spb()),pct:pPct,rh:rhPct,test:testing,voice:VOICE,rec:clock.rec&&!testing});
     localStorage.setItem('gotell-hist',JSON.stringify(hist.slice(-80)));
     if(testing){ const same=hist.filter(x=>x.test&&x.from==S.from&&x.to==S.to&&(x.voice||'Bass')==VOICE).slice(-6); if(same.length>1){ const p=document.createElement('p'); p.style.color='var(--mute)';
       p.textContent='Your tests of these bars so far (pitch / rhythm): '+same.map(x=>x.pct+'% / '+(x.rh==null?'–':x.rh+'%')).join('  →  '); R.insertBefore(p,R.children[2]||null); } } }catch(e){}
@@ -728,7 +868,8 @@ function frame(){
       const yc = c.oct? 'right note, '+(c.raw>0?'octave too high':'octave too low') : Math.abs(c.c)<=45? 'in tune ('+(c.c>=0?'+':'')+Math.round(c.c)+' cents)' : Math.abs(c.c)<150? Math.round(Math.abs(c.c))+' cents '+(c.c<0?'flat — go higher':'sharp — go lower') : Math.round(Math.abs(c.c)/100)+' half steps too '+(c.c<0?'low':'high'); setText('youC',yc);
       if(playing){ trace.push({b:beat-S.lat/1000/spb(),m:(S.anyOct&&Math.abs(c.raw)>300)?n.m[0]+c.c/100:lastPitch,cls:c.cls}); if(trace.length>3000) trace.splice(0,1000); }
     } else { you.className='big'; setText('youC','\u00a0'); nd.style.opacity=.25; }
-  } else { setText('you','–'); you.className='big'; setText('youC',micOn?'(no clear pitch)':'\u00a0'); nd.style.opacity=.25; }
+  } else { setText('you','–'); you.className='big'; nd.style.opacity=.25;
+    setText('youC', micOn ? (micState=='paused'?'(sound is paused: click anywhere on the page)':micState=='silent'?'(no sound from the microphone)':'(no clear pitch)') : (S.mic?'(click anywhere to start listening)':'\u00a0')); }
   drawLane(beat); if((frame.n=(frame.n||0)+1)%3==0) drawKb();
 }
 let rz; window.addEventListener('resize',()=>{ clearTimeout(rz); rz=setTimeout(layout,150); });
@@ -745,7 +886,13 @@ function helpText(){ const clef=DATA.voices[VOICE].clef, ks={}; DATA.voices[VOIC
 (function(){ const sel=$('voice'); VOICES.forEach(v=>{ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); }); sel.value=VOICE;
   sel.onchange=()=>{ if(playing) stop(false); if(stepping) stopStep(); curNote=-1; setVoice(sel.value); S.voice=VOICE; save(); frames=[]; trace=[]; drawLane.lo=drawLane.hi=null; $('report').hidden=true;
     setTarget('–'); setText('tLyr','\u00a0'); setText('hint','Now showing the '+VOICE.toLowerCase()+' line. Press Play to hear it, or “Learn note by note” to go at your own pace.'); helpText(); layout(); lanePos=(S.from-1)*4; lastLine=-1; $('scoreWrap').scrollTop=0; drawKb(); }; })();
-helpText(); markPreset(); syncSection(); layout(); lanePos=(S.from-1)*4; requestAnimationFrame(frame);
+helpText(); setSrcUI(); syncSection(); layout(); lanePos=(S.from-1)*4; requestAnimationFrame(frame);
+if(S.src=='rec') restoreSong();
+// Browsers only start sound and the microphone after a click or key press. If "Listen to me" is still ticked from last time,
+// or the browser has paused the page's sound, the next click or key press anywhere starts them again.
+['click','keyup'].forEach(t=>document.addEventListener(t,()=>setTimeout(()=>{
+  if(ctx&&ctx.state!='running'&&ctx.state!='closed') ctx.resume();
+  if(S.mic&&!micStream){ ac(); ctx.resume(); ensureMic().then(ok=>{ if(!ok){ S.mic=false; $('mic').checked=false; save(); } }); } },0),true));
 window.__app={NOTES,EV,S,get frames(){return frames;},get voice(){return VOICE;},get range(){return [FMIN,FMAX,KBLO,KBHI,ABOVE,BELOW];}};
 </script>
 </body>
