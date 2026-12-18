@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodshed – Go Tell It On The Mountain</title>
+</head>
+<body style="font:16px/1.5 system-ui,sans-serif;margin:2em">
+<!-- Stands at the old address of the Go Tell It practice page and sends the singer on to the new one.
+     Put the new address in place of __TARGET__ (relative to this file). -->
+<p>This practice page has moved. <a id="go" href="__TARGET__">Open it at its new address</a>.</p>
+<script>
+// Keep the part named after the # and hand over what the old page saved here (its settings and its test history): a browser
+// may keep saved data separately for each file, so the new page could not find them by itself. The song file the singer chose
+// for play-along is too big to hand over this way; on the new page they choose it once more.
+(function(){ var part=location.hash.slice(1).split('&')[0], old='';
+  try{ var s=localStorage.getItem('gotell-bass'), h=localStorage.getItem('gotell-hist'); if(s||h) old='&old='+encodeURIComponent(JSON.stringify([s,h])); }catch(e){}
+  var url='__TARGET__'+(part||old?'#'+part+old:''); document.getElementById('go').href=url; location.replace(url); })();
+</script>
+</body>
+</html>
