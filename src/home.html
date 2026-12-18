@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Woodshed – All songs</title>
+<style>
+/* Colours and the header block are the same as in engine.html: keep the two in step. */
+:root{
+  --bg:#f6f4ef; --panel:#ffffff; --ink:#1d2330; --mute:#667085; --line:#d9d5cb;
+  --accent:#2f5fd0; --accent-soft:#e3ebff; --ok:#1f9d55; --near:#d98a00; --bad:#d6336c; --miss:#98a2b3;
+  --staff:#3a4252;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#14171d; --panel:#1d222b; --ink:#e8eaf0; --mute:#98a2b3; --line:#343b48;
+    --accent:#7aa2ff; --accent-soft:#25324f; --ok:#4cc38a; --near:#f0b34a; --bad:#ff6b9a; --miss:#667085; --staff:#c9cfdb; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px 8px;display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap;max-width:1500px;margin:0 auto}
+header .song{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:11px;padding:8px 16px 8px 11px;border-radius:14px;background:var(--panel);border:1px solid var(--line)}
+.brand{gap:14px;padding:8px 16px 8px 8px}
+.brand .logo{display:block;height:44px;width:auto;flex:none;background:#fff;border-radius:9px;padding:6px 10px;box-sizing:content-box}
+@media (max-width:480px){.brand{flex-wrap:wrap}.brand .logo{height:36px}}
+.brand .name{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:25px;font-weight:700;letter-spacing:.2px;line-height:1.05}
+.brand .tag{font-size:12px;color:var(--mute);margin-top:2px}
+main{padding:0 20px 40px;display:grid;gap:12px;max-width:1500px;margin:0 auto}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+label{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:6px}
+select{font:inherit;padding:5px 6px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);max-width:230px}
+
+/* the home page's own parts */
+main>*{max-width:1040px;min-width:0}
+h1.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+.hint{color:var(--mute);font-size:13px;margin:0 4px}
+h2{font-size:18px;font-weight:650;margin:2px 4px 8px;display:flex;align-items:baseline;gap:4px 14px;flex-wrap:wrap}
+h2 small{font-size:13px;font-weight:400;color:var(--mute)}
+ul.songs{list-style:none;margin:0;padding:0}
+.item{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 220px auto;grid-template-areas:"t r g" "f r g";gap:2px 20px;align-items:center;padding:10px 8px;border-radius:9px}
+ul.songs .item{border-top:1px solid var(--line);border-radius:0}
+.item:hover{background:var(--accent-soft)}
+.item .t{grid-area:t;color:var(--ink);font-size:16px;font-weight:650;text-decoration:none;overflow-wrap:anywhere}
+.item .t::after{content:"";position:absolute;inset:0;border-radius:9px}      /* the whole row opens the song */
+.item .t:focus{outline:none}
+.item .t:focus-visible::after{outline:2px solid var(--accent);outline-offset:-2px}
+.item .f{grid-area:f;color:var(--mute);font-size:13.5px;min-width:0}
+.item .f .p{color:var(--ink)}
+.item .f .nb{white-space:nowrap}
+.item .r{grid-area:r;font-size:13.5px;color:var(--mute);min-width:0}
+.item .r b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.item .r b.ok{color:var(--ok)} .item .r b.near{color:var(--near)} .item .r b.bad{color:var(--bad)}
+.item .r div{font-size:12.5px}
+.go{grid-area:g;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:9px;padding:7px 13px;font-weight:600;white-space:nowrap}
+.item:hover .go{border-color:var(--accent)}
+.go.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);min-width:104px;text-align:center}
+#cont{padding:4px 6px}
+#cont .item{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"l g" "t g" "f g"}
+#cont .lab{grid-area:l;font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+#cont .item .t{font-size:18px}
+.credit{color:var(--mute);font-size:12px;margin:10px 4px 2px;border-top:1px solid var(--line);padding-top:10px}
+.credit a{color:inherit}
+@media (max-width:640px){
+  header{padding:12px 12px 6px} main{padding:0 12px 32px}
+  .item{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t t" "f g" "r g";gap:3px 12px}
+  #cont .item{grid-template-areas:"l g" "t g" "f g"}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand" aria-label="Woodshed">
+    <img class="logo" alt="Redeemer Bible Fellowship" width="227" height="56" src="__LOGO__">
+    <div>
+      <div class="name">Woodshed</div>
+      <div class="tag" lang="de">Üben zur Ehre Gottes</div>
+    </div>
+  </div>
+  <div class="song">
+    <label style="font-size:15px">My part <select id="part" style="font-weight:650"></select></label>
+  </div>
+</header>
+<main>
+  <h1 class="sr">Woodshed: all songs</h1>
+  <p class="hint" id="hint">Choose your part once and every song opens with it. Test results are kept on this device only.</p>
+  <section class="panel" id="cont" hidden aria-label="Continue where you left off">
+    <div class="item"><span class="lab">Continue</span><a class="t" id="contA" href="#"></a><span class="f" id="contF"></span><span class="go primary" aria-hidden="true">Open</span></div>
+  </section>
+  <noscript><p class="panel">This page needs JavaScript to list the songs.</p></noscript>
+  <div id="sets" style="display:grid;gap:12px"></div>
+</main>
+
+<script>
+const CATALOG = /*CATALOG*/null/*END*/;
+const PARTS = ['Soprano','Alto','Tenor','Bass'];
+const $ = id => document.getElementById(id);
+const el = (tag, cls, text) => { const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e; };
+const isObj = x => !!x && typeof x=='object' && !Array.isArray(x);
+const songName = s => (s.no?'No. '+s.no+' · ':'')+s.title;
+const SONGS = []; CATALOG.sets.forEach(st=>st.songs.forEach(s=>SONGS.push(s)));
+
+/* ---------- saved records (written by the song pages; see engine.html) ----------
+   "woodshed"                the singer's settings; .voice is the part
+   "woodshed:<song id>"      that song's own settings: bar range and so on
+   "woodshed:<song id>:hist" its last runs: {d, from, to, pct, test, voice, …}
+   "woodshed:last"           the song opened last
+   Any of them can be missing, blocked by the browser, or not what we expect: every read is checked. */
+const read = k => { try{ return JSON.parse(localStorage.getItem(k)); }catch(e){ return null; } };
+const canStore = (()=>{ try{ localStorage.setItem('woodshed:probe','1'); localStorage.removeItem('woodshed:probe'); return true; }catch(e){ return false; } })();
+const savedPart = () => { const r=read('woodshed'); return isObj(r)&&PARTS.includes(r.voice)?r.voice:null; };
+function savePart(p){ try{ const r=read('woodshed'), o=isObj(r)?r:{}; o.voice=p; localStorage.setItem('woodshed',JSON.stringify(o)); }catch(e){} }
+
+/* ---------- my part ----------
+   A link from a song page brings the part after the # (index.html#Alto). It is saved and then taken out of the address,
+   so that a bookmark or the Back button never brings an old part back. Where the browser saves nothing, the # stays. */
+const hashPart = () => { let h=''; try{ h=decodeURIComponent(location.hash.slice(1)); }catch(e){} return PARTS.includes(h)?h:null; };
+function setHash(p){ try{ history.replaceState(null,'',p?'#'+encodeURIComponent(p):location.pathname+location.search); }catch(e){ if(p) try{ location.replace('#'+encodeURIComponent(p)); }catch(e2){} } }
+let part = 'Bass';
+function choose(p){ part=p; savePart(p); setHash(savedPart()===p?null:p); $('part').value=p; }
+function start(){ const h=hashPart(); if(h) choose(h); else { part=savedPart()||part; $('part').value=part; } }
+
+/* ---------- what is shown ---------- */
+const bars = s => s.first==1 ? s.last+' bars' : 'bars '+s.first+'–'+s.last;
+const tempo = s => (s.tempo[2]?s.tempo[2]+' ':'')+s.tempo[1]+' = '+s.tempo[0];
+const range = (s,a,b) => !(Number.isInteger(a)&&Number.isInteger(b)&&a<=b&&a>=s.first&&b<=s.last) ? '' : a==s.first&&b==s.last ? 'whole song' : a==b ? 'bar '+a : 'bars '+a+'–'+b;
+function when(ms){ if(!Number.isFinite(ms)) return ''; const d=new Date(ms), n=new Date(), day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(), ago=Math.round((day(n)-day(d))/864e5);
+  return ago==0?'today':ago==1?'yesterday':d.toLocaleDateString(undefined,d.getFullYear()==n.getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'numeric'}); }
+// the newest test the chosen part sang in this song (runs saved before parts were recorded were the bass)
+function lastTest(s){ const h=read('woodshed:'+s.id+':hist'); if(!Array.isArray(h)) return null;
+  for(let i=h.length-1;i>=0;i--){ const x=h[i]; if(isObj(x)&&x.test===true&&(x.voice||'Bass')===part&&Number.isFinite(x.pct)) return x; } return null; }
+
+const ROWS = [];      // one per song: the parts of its row that change with the part and the saved results
+(function build(){
+  const sel=$('part'); PARTS.forEach(p=>sel.appendChild(new Option(p,p)));
+  sel.onchange=()=>{ choose(sel.value); update(); };
+  CATALOG.sets.forEach(st=>{
+    const sec=el('section','panel'), h=el('h2',null,st.title), n=el('small'), ul=el('ul','songs'); h.appendChild(n); sec.appendChild(h); sec.appendChild(ul);
+    st.songs.forEach(s=>{ const li=el('li','item'), a=el('a','t',songName(s)), f=el('div','f'), p=el('span','p'), r=el('div','r');
+      [bars(s),s.ts[0]+'/'+s.ts[1],tempo(s)].forEach((x,i)=>{ if(i) f.appendChild(document.createTextNode(' · ')); f.appendChild(el('span','nb',x)); }); f.appendChild(el('br')); f.appendChild(p);
+      if(s.rec){ f.appendChild(el('br')); f.appendChild(document.createTextNode('You can play along with your own copy of the recording.')); }
+      li.appendChild(a); li.appendChild(f); li.appendChild(r); const go=el('span','go','Practise'); go.setAttribute('aria-hidden','true'); li.appendChild(go); ul.appendChild(li);
+      ROWS.push({s,a,p,r,set:st,count:n}); });
+    if(st.credit){ const c=el('p','credit'); c.innerHTML=st.credit; sec.appendChild(c); }      // the credit is written in catalog.json, links included
+    $('sets').appendChild(sec); });
+})();
+
+function update(){
+  const link = s => s.file+'#'+encodeURIComponent(part), tested={};
+  ROWS.forEach(({s,a,p,r,set})=>{ a.href=link(s);
+    const mine=s.parts[part]; p.textContent = mine&&mine.notes ? part+' first sings in bar '+mine.first : 'No '+part.toLowerCase()+' line in this song';
+    r.textContent=''; if(!canStore) return;
+    const t=lastTest(s); if(!t){ r.textContent='Not tested yet'; return; }
+    const pct=Math.max(0,Math.min(100,Math.round(t.pct))), b=el('b',pct>=80?'ok':pct>=50?'near':'bad',pct+'%'), info=[range(s,t.from,t.to),when(t.d)].filter(Boolean).join(' · ');
+    r.appendChild(document.createTextNode('Last test: ')); r.appendChild(b); r.appendChild(document.createTextNode(' in tune')); if(info) r.appendChild(el('div',null,info));
+    tested[set.id]=(tested[set.id]||0)+1; });
+  ROWS.forEach(({set,count})=>{ const all=set.songs.length, n=tested[set.id]||0; count.textContent = (all==1?'1 song':all+' songs')+(n?' · '+n+' tested as '+part.toLowerCase():''); });
+  // Continue: the song opened last, and the bars it was left at when that is not the whole song
+  const last=read('woodshed:last'), s=isObj(last)?SONGS.find(x=>x.id===last.id):null; $('cont').hidden=!s;
+  if(s){ const o=read('woodshed:'+s.id), rg=isObj(o)?range(s,o.from,o.to):'', where=rg&&rg!='whole song'?rg:'';
+    $('contA').textContent=songName(s); $('contA').href=link(s); $('contA').setAttribute('aria-label','Continue: '+songName(s)+(where?', '+where:'')); $('contF').textContent=where; }
+}
+
+if(!canStore) $('hint').textContent='Choose your part and a song. This browser is not saving anything for this page, so your part and test results will not be remembered here.';
+start(); update();
+// Coming back from a song (Back button, another tab) shows the part and the results as they are now.
+const refresh = () => { part=savedPart()||part; $('part').value=part; update(); };
+window.addEventListener('pageshow',refresh);
+window.addEventListener('storage',refresh);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
+window.addEventListener('hashchange',()=>{ if(hashPart()){ start(); update(); } });
+</script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "sets": [
+    {
+      "id": "acapella",
+      "title": "A cappella",
+      "prefix": "",
+      "suffix": "",
+      "credit": ""
+    },
+    {
+      "id": "messiah",
+      "title": "Handel · Messiah",
+      "prefix": "Messiah-",
+      "suffix": "Messiah",
+      "credit": "Handel, <i>Messiah</i> (1741). Notes and words adapted from the MuseScore rehearsal files by <a href=\"https://cafe-puccini.dk/index.php/georg-friedrich-handel/\">Café Puccini</a>, licensed <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY-NC-SA 4.0</a>. Changes: voice parts only, corrected to match the Novello vocal score, words re-divided as in that score. The music on this page is shared under the same licence, for non-commercial use."
+    }
+  ]
+}
