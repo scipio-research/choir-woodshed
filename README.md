@@ -18,6 +18,12 @@ Python 3 is all it needs.
 
 `python3 src/build.py --out DIR` writes somewhere else.
 
+## Publishing
+
+The site is hosted on AWS Amplify. `amplify.yml` tells Amplify to run the build above on every push and to publish
+`site/`, which is why `site/` itself is not kept in the repository. Publish that folder and nothing else: the
+home page must be the `index.html` at the top of what is published, with the song pages beside it.
+
 ## Sources
 
 Edit these, then build. Do not edit the built pages.
