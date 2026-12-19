@@ -23,7 +23,12 @@ Each voice has a clef and one {k: key signature, ev: [...]} per bar; a note is {
 m: [MIDI], n: [name], dd: [staff position], a: [accidental shown], l: syllable, h: 1 if a hyphen follows,
 tie: 1, f: 1 for a pause, t3: 1 for a triplet note}; {d, r: 1} is a rest.
 
-A song may also have: what ("song" where the wording should not say "chorus"), beams ("beat" to beam notes by
+A note may also have tr: 1 for a trill.
+
+A song may also have: what ("song", "air" or "recitative" where the wording should not say "chorus"), metres
+([bar, beats, unit] wherever the metre changes after the start), texts ([bar, offset in quarter notes, words]
+printed over the staff that are not tempos, such as "ad lib." or "Fine"), credit (HTML for the foot of its
+page, where the credit of its set does not fit), beams ("beat" to beam notes by
 the beat only), bpmRange ([slowest, fastest] for the tempo control), old (names of records an earlier page saved
 its settings and test history under, taken over once), and rec, which switches on singing along with the
 singer's own copy of a recording: name, title, source (wording), store (name the chosen file is kept under on
@@ -110,7 +115,8 @@ def main():
         for s in songs:
             page = swap(engine, '__PAGETITLE__', s['title'] + (f" ({st['suffix']})" if st['suffix'] else ''))
             page = swap(page, '__LOGO__', logo)
-            page = swap(page, '<footer>__CREDIT__</footer>', f"<footer>{st['credit']}</footer>" if st['credit'] else '')
+            credit = s.get('credit', st['credit'])
+            page = swap(page, '<footer>__CREDIT__</footer>', f"<footer>{credit}</footer>" if credit else '')
             page = put(put(page, 'SONG', s), 'SONGS', menu)
             (out / s['file']).write_text(page, encoding='utf8')
             print(f"{s['file']}  {len(page) // 1024} KB")
@@ -119,7 +125,8 @@ def main():
         'id': st['id'], 'title': st['title'], 'credit': st['credit'],
         'songs': [{'id': s['id'], 'no': s['no'], 'title': s['title'], 'file': s['file'],
                    'first': s['first'], 'last': s['first'] + len(s['lens']) - 1, 'ts': s['ts'],
-                   'tempo': s['tempi'][0][2:5], 'rec': bool(s.get('rec')),
+                   'tempo': s['tempi'][0][2:5], 'rec': bool(s.get('rec')), 'what': s.get('what'),
+                   'metres': list(dict.fromkeys(f'{n}/{u}' for n, u in [s['ts']] + [m[1:] for m in s.get('metres', [])])),
                    'parts': {name: part_facts(s, v) for name, v in s['voices'].items()}} for s in songs],
     } for st, songs in sets]}
     home = put(swap((SRC / 'home.html').read_text(encoding='utf8'), '__LOGO__', logo), 'CATALOG', catalog)

@@ -121,6 +121,7 @@ function start(){ const h=hashPart(); if(h) choose(h); else { part=savedPart()||
 
 /* ---------- what is shown ---------- */
 const bars = s => s.first==1 ? s.last+' bars' : 'bars '+s.first+'–'+s.last;
+const kind = s => s.what=='air'||s.what=='recitative' ? s.what[0].toUpperCase()+s.what.slice(1)+' for '+Object.keys(s.parts).map(p=>p.toLowerCase()).join(' and ') : '';   // a solo number: what it is and who sings it
 const tempo = s => (s.tempo[2]?s.tempo[2]+' ':'')+s.tempo[1]+' = '+s.tempo[0];
 const range = (s,a,b) => !(Number.isInteger(a)&&Number.isInteger(b)&&a<=b&&a>=s.first&&b<=s.last) ? '' : a==s.first&&b==s.last ? 'whole song' : a==b ? 'bar '+a : 'bars '+a+'–'+b;
 function when(ms){ if(!Number.isFinite(ms)) return ''; const d=new Date(ms), n=new Date(), day=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime(), ago=Math.round((day(n)-day(d))/864e5);
@@ -136,7 +137,7 @@ const ROWS = [];      // one per song: the parts of its row that change with the
   CATALOG.sets.forEach(st=>{
     const sec=el('section','panel'), h=el('h2',null,st.title), n=el('small'), ul=el('ul','songs'); h.appendChild(n); sec.appendChild(h); sec.appendChild(ul);
     st.songs.forEach(s=>{ const li=el('li','item'), a=el('a','t',songName(s)), f=el('div','f'), p=el('span','p'), r=el('div','r');
-      [bars(s),s.ts[0]+'/'+s.ts[1],tempo(s)].forEach((x,i)=>{ if(i) f.appendChild(document.createTextNode(' · ')); f.appendChild(el('span','nb',x)); }); f.appendChild(el('br')); f.appendChild(p);
+      [kind(s),bars(s),(s.metres||[s.ts[0]+'/'+s.ts[1]]).join(' and '),tempo(s)].filter(Boolean).forEach((x,i)=>{ if(i) f.appendChild(document.createTextNode(' · ')); f.appendChild(el('span','nb',x)); }); f.appendChild(el('br')); f.appendChild(p);
       if(s.rec){ f.appendChild(el('br')); f.appendChild(document.createTextNode('You can play along with your own copy of the recording.')); }
       li.appendChild(a); li.appendChild(f); li.appendChild(r); const go=el('span','go','Practise'); go.setAttribute('aria-hidden','true'); li.appendChild(go); ul.appendChild(li);
       ROWS.push({s,a,p,r,set:st,count:n}); });
